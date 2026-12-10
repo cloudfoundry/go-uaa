@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,10 +14,18 @@ import (
 )
 
 type zoneResponseTransport struct {
-	body string
+	body       string
+	updateBody []byte
 }
 
 func (transport *zoneResponseTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	if request.Method == http.MethodPut {
+		body, err := io.ReadAll(request.Body)
+		if err != nil {
+			return nil, err
+		}
+		transport.updateBody = body
+	}
 	body := transport.body
 	if request.URL.Path == "/identity-zones" {
 		body = "[" + body + "]"
@@ -49,15 +58,29 @@ func TestIdentityZoneSessionLimitResponse(t *testing.T) {
 			}
 			assertPolicy := func(t *testing.T, zone uaa.IdentityZone) {
 				t.Helper()
-				body, err := json.Marshal(zone.Config.TokenPolicy)
+				policy := zone.Config.TokenPolicy
+				wantUnique := tc.wireValue == "true" || tc.wireValue == "1"
+				if policy.RefreshTokenUnique != wantUnique {
+					t.Errorf("RefreshTokenUnique = %t, want %t", policy.RefreshTokenUnique, wantUnique)
+				}
+				if want, err := strconv.Atoi(tc.wireValue); err == nil {
+					if policy.MaxSessionLimit == nil || *policy.MaxSessionLimit != want {
+						t.Errorf("MaxSessionLimit = %v, want %d", policy.MaxSessionLimit, want)
+					}
+				}
+				_, err := api.UpdateIdentityZone(zone)
 				if err != nil {
 					t.Fatal(err)
 				}
-				var policy map[string]json.RawMessage
-				if err := json.Unmarshal(body, &policy); err != nil {
+				var update struct {
+					Config struct {
+						TokenPolicy map[string]json.RawMessage `json:"tokenPolicy"`
+					} `json:"config"`
+				}
+				if err := json.Unmarshal(transport.updateBody, &update); err != nil {
 					t.Fatal(err)
 				}
-				got := string(policy["refreshTokenUnique"])
+				got := string(update.Config.TokenPolicy["refreshTokenUnique"])
 				if !slices.Contains(tc.wantValues, got) {
 					t.Errorf("refreshTokenUnique = %q after round trip, want one of %q", got, tc.wantValues)
 				}

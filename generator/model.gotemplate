@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"{{if .SupportsPaging}}
+	"net/http"{{if and .SupportsPaging (not .SupportsAttributes)}}
 	"net/url"
 	"strconv"{{end}}
 )
@@ -15,19 +15,19 @@ import (
 // Get{{.ModelTypeName}} with the given {{tolower .ModelTypeName}}ID.
 func (a *API) Get{{.ModelTypeName}}({{tolower .ModelTypeName}}ID string) (*{{.ModelTypeName}}, error) {
 	u := urlWithPath(*a.TargetURL, fmt.Sprintf("%s/%s", {{.ModelPluralTypeName}}Endpoint, {{tolower .ModelTypeName}}ID))
-	{{tolower .ModelTypeName}} := &{{.ModelTypeName}}{}
+	{{tolower .ModelTypeName}} := &{{if eq .ModelTypeName "IdentityZone"}}identityZoneWire{{else}}{{.ModelTypeName}}{{end}}{}
 	err := a.doJSON(http.MethodGet, &u, nil, 	{{tolower .ModelTypeName}}, true)
 	if err != nil {
 		return nil, err
 	}
-	return 	{{tolower .ModelTypeName}}, nil
+	return {{if eq .ModelTypeName "IdentityZone"}}(*IdentityZone)({{tolower .ModelTypeName}}){{else}}{{tolower .ModelTypeName}}{{end}}, nil
 }
 
 // Create{{.ModelTypeName}} creates the given {{tolower .ModelTypeName}}.
 func (a *API) Create{{.ModelTypeName}}({{tolower .ModelTypeName}} {{.ModelTypeName}}) (*{{.ModelTypeName}}, error) {
 	u := urlWithPath(*a.TargetURL, {{.ModelPluralTypeName}}Endpoint)
-	created := &{{.ModelTypeName}}{}
-	j, err := json.Marshal({{tolower .ModelTypeName}})
+	created := &{{if eq .ModelTypeName "IdentityZone"}}identityZoneWire{{else}}{{.ModelTypeName}}{{end}}{}
+	j, err := json.Marshal({{if eq .ModelTypeName "IdentityZone"}}identityZoneWire({{tolower .ModelTypeName}}){{else}}{{tolower .ModelTypeName}}{{end}})
 	if err != nil {
 		return nil, err
 	}
@@ -35,15 +35,15 @@ func (a *API) Create{{.ModelTypeName}}({{tolower .ModelTypeName}} {{.ModelTypeNa
 	if err != nil {
 		return nil, err
 	}
-	return created, nil
+	return {{if eq .ModelTypeName "IdentityZone"}}(*IdentityZone)(created){{else}}created{{end}}, nil
 }
 
 // Update{{.ModelTypeName}} updates the given {{tolower .ModelTypeName}}.
 func (a *API) Update{{.ModelTypeName}}({{tolower .ModelTypeName}} {{.ModelTypeName}}) (*{{.ModelTypeName}}, error) {
 	u := urlWithPath(*a.TargetURL, fmt.Sprintf("%s/%s", {{.ModelPluralTypeName}}Endpoint, {{tolower .ModelTypeName}}.Identifier()))
 
-	created := &{{.ModelTypeName}}{}
-	j, err := json.Marshal({{tolower .ModelTypeName}})
+	created := &{{if eq .ModelTypeName "IdentityZone"}}identityZoneWire{{else}}{{.ModelTypeName}}{{end}}{}
+	j, err := json.Marshal({{if eq .ModelTypeName "IdentityZone"}}identityZoneWire({{tolower .ModelTypeName}}){{else}}{{tolower .ModelTypeName}}{{end}})
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (a *API) Update{{.ModelTypeName}}({{tolower .ModelTypeName}} {{.ModelTypeNa
 	if err != nil {
 		return nil, err
 	}
-	return created, nil
+	return {{if eq .ModelTypeName "IdentityZone"}}(*IdentityZone)(created){{else}}created{{end}}, nil
 }
 
 // Delete{{.ModelTypeName}} deletes the {{tolower .ModelTypeName}} with the given {{tolower .ModelTypeName}} ID.
@@ -60,28 +60,26 @@ func (a *API) Delete{{.ModelTypeName}}({{tolower .ModelTypeName}}ID string) (*{{
 		return nil, errors.New("{{tolower .ModelTypeName}}ID cannot be blank")
 	}
 	u := urlWithPath(*a.TargetURL, fmt.Sprintf("%s/%s", {{.ModelPluralTypeName}}Endpoint, {{tolower .ModelTypeName}}ID))
-	deleted := &{{.ModelTypeName}}{}
+	deleted := &{{if eq .ModelTypeName "IdentityZone"}}identityZoneWire{{else}}{{.ModelTypeName}}{{end}}{}
 	err := a.doJSON(http.MethodDelete, &u, nil, deleted, true)
 	if err != nil {
 		return nil, err
 	}
-	return deleted, nil
+	return {{if eq .ModelTypeName "IdentityZone"}}(*IdentityZone)(deleted){{else}}deleted{{end}}, nil
 }
 
 {{if .SupportsPaging}}// List{{.ModelPluralTypeName}} with the given filter, sortBy, attributes, sortOrder, startIndex
 // (1-based), and count (default 100).
 // If successful, List{{.ModelPluralTypeName}} returns the {{tolower .ModelPluralTypeName}} and the total itemsPerPage of {{tolower .ModelPluralTypeName}} for
 // all pages. If unsuccessful, List{{.ModelPluralTypeName}} returns the error.
-func (a *API) List{{.ModelPluralTypeName}}(filter string, sortBy string{{if .SupportsAttributes}}, attributes string{{end}}, sortOrder SortOrder, startIndex int, itemsPerPage int) ([]{{.ModelTypeName}}, Page, error) {
+func (a *API) List{{.ModelPluralTypeName}}(filter string, sortBy string{{if .SupportsAttributes}}, attributes string{{end}}, sortOrder SortOrder, startIndex int, itemsPerPage int) ([]{{.ModelTypeName}}, Page, error) { {{if .SupportsAttributes}}
+	return listSCIMPage[{{.ModelTypeName}}](a, {{.ModelPluralTypeName}}Endpoint, filter, sortBy, attributes, sortOrder, startIndex, itemsPerPage){{else}}
 	u := urlWithPath(*a.TargetURL, {{.ModelPluralTypeName}}Endpoint)
 	query := url.Values{}
 	if filter != "" {
 		query.Set("filter", filter)
 	}
-	{{if .SupportsAttributes}}if attributes != "" {
-		query.Set("attributes", attributes)
-	}
-	{{end}}if sortBy != "" {
+	if sortBy != "" {
 		query.Set("sortBy", sortBy)
 	}
 	if sortOrder != "" {
@@ -108,10 +106,11 @@ func (a *API) List{{.ModelPluralTypeName}}(filter string, sortBy string{{if .Sup
 		TotalResults: {{tolower .ModelPluralTypeName}}.TotalResults,
 	}
 	return {{tolower .ModelPluralTypeName}}.Resources, page, err
-}
+{{end}}}
 
 // ListAll{{.ModelPluralTypeName}} retrieves UAA {{tolower .ModelPluralTypeName}}
-func (a *API) ListAll{{.ModelPluralTypeName}}(filter string, sortBy string{{if .SupportsAttributes}}, attributes string{{end}}, sortOrder SortOrder) ([]{{.ModelTypeName}}, error) {
+func (a *API) ListAll{{.ModelPluralTypeName}}(filter string, sortBy string{{if .SupportsAttributes}}, attributes string{{end}}, sortOrder SortOrder) ([]{{.ModelTypeName}}, error) { {{if .SupportsAttributes}}
+	return listAllSCIM[{{.ModelTypeName}}](a, {{.ModelPluralTypeName}}Endpoint, filter, sortBy, attributes, sortOrder){{else}}
 	page := Page{
 		StartIndex:   1,
 		ItemsPerPage: 100,
@@ -135,15 +134,22 @@ func (a *API) ListAll{{.ModelPluralTypeName}}(filter string, sortBy string{{if .
 		page.StartIndex = page.StartIndex + page.ItemsPerPage
 	}
 	return results, nil
-}{{else}}// List{{.ModelPluralTypeName}} fetches all of the {{.ModelTypeName}} records.
+{{end}}}{{else}}// List{{.ModelPluralTypeName}} fetches all of the {{.ModelTypeName}} records.
 // If successful, List{{.ModelPluralTypeName}} returns the {{tolower .ModelPluralTypeName}}
 // If unsuccessful, List{{.ModelPluralTypeName}} returns the error.
 func (a *API) List{{.ModelPluralTypeName}}() ([]{{.ModelTypeName}}, error) {
 	u := urlWithPath(*a.TargetURL, {{.ModelPluralTypeName}}Endpoint)
-	var {{tolower .ModelPluralTypeName}} []{{.ModelTypeName}}
+	var {{tolower .ModelPluralTypeName}} []{{if eq .ModelTypeName "IdentityZone"}}identityZoneWire{{else}}{{.ModelTypeName}}{{end}}
 	err := a.doJSON(http.MethodGet, &u, nil, &{{tolower .ModelPluralTypeName}}, true)
 	if err != nil {
 		return nil, err
 	}
-	return {{tolower .ModelPluralTypeName}}, nil
+	{{if eq .ModelTypeName "IdentityZone"}}if identityzones == nil {
+		return nil, nil
+	}
+	zones := make([]IdentityZone, len(identityzones))
+	for i, zone := range identityzones {
+		zones[i] = IdentityZone(zone)
+	}
+	return zones, nil{{else}}return {{tolower .ModelPluralTypeName}}, nil{{end}}
 }{{end}}
