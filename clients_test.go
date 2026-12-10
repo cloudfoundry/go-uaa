@@ -13,6 +13,35 @@ import (
 	"github.com/sclevine/spec"
 )
 
+func TestClientResourceIDsDecode(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		payload string
+		want    []string
+		invalid bool
+	}{
+		{name: "omitted", payload: `{"client_id":"example"}`, want: []string{"stored"}},
+		{name: "null", payload: `{"resource_ids":null}`},
+		{name: "empty array", payload: `{"resource_ids":[]}`, want: []string{}},
+		{name: "legacy string wins", payload: `{"resource_ids":["first"],"resource_ids":"last"}`, want: []string{"last"}},
+		{name: "array wins", payload: `{"resource_ids":"first","resource_ids":["last"]}`, want: []string{"last"}},
+		{name: "invalid final scalar", payload: `{"resource_ids":["first"],"resource_ids":true}`, invalid: true},
+		{name: "invalid array member", payload: `{"resource_ids":["first",7]}`, invalid: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			g := NewWithT(t)
+			client := uaa.Client{ResourceIDs: []string{"stored"}}
+			err := json.Unmarshal([]byte(test.payload), &client)
+			if test.invalid {
+				g.Expect(err).To(HaveOccurred())
+				return
+			}
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(client.ResourceIDs).To(Equal(test.want))
+		})
+	}
+}
+
 const clientResponse string = `{
 	"scope" : [ "clients.read", "clients.write" ],
 	"client_id" : "00000000-0000-0000-0000-000000000001",
