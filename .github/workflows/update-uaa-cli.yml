@@ -1,0 +1,164 @@
+name: Update uaa-cli
+
+on:
+  release:
+    types: [published]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  resolve-release:
+    name: Identify the published go-uaa version
+    if: >-
+      github.repository == 'cloudfoundry/go-uaa' &&
+      ((github.event_name == 'release' && !github.event.release.prerelease) ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Find stable release tag
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISHED_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          RELEASE_RUN_STARTED: ${{ github.event.workflow_run.run_started_at }}
+          RELEASE_RUN_FINISHED: ${{ github.event.workflow_run.updated_at }}
+        run: |
+          tag="$PUBLISHED_TAG"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            # GITHUB_TOKEN publications do not emit a workflow-triggering release event.
+            releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20")
+            candidates=$(jq -r --arg started "$RELEASE_RUN_STARTED" --arg finished "$RELEASE_RUN_FINISHED" '
+              sort_by(.published_at) | reverse | .[]
+              | select(.draft == false and .prerelease == false and
+                       .published_at >= $started and .published_at <= $finished)
+              | .tag_name' <<< "$releases")
+            while IFS= read -r candidate; do
+              [[ "$candidate" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+              sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$candidate" --jq '.sha')
+              if [[ "$sha" == "$RELEASE_RUN_SHA" ]]; then
+                tag="$candidate"
+                break
+              fi
+            done <<< "$candidates"
+          fi
+
+          if [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo "No published stable release was found for this event." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  update-uaa-cli:
+    name: Open uaa-cli dependency PR
+    needs: resolve-release
+    if: needs.resolve-release.outputs.tag != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: update-uaa-cli-${{ needs.resolve-release.outputs.tag }}
+      cancel-in-progress: false
+    env:
+      TAG: ${{ needs.resolve-release.outputs.tag }}
+      MODULE: github.com/cloudfoundry-community/go-uaa
+      DOWNSTREAM_REPO: cloudfoundry/uaa-cli
+      DOWNSTREAM_BASE: master
+      GOWORK: 'off'
+      GIT_TERMINAL_PROMPT: '0'
+    steps:
+      - name: Check for an open upgrade PR
+        id: existing
+        env:
+          GH_TOKEN: ${{ secrets.UAA_CLI_PR_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Set UAA_CLI_PR_TOKEN to a GitHub bot token with Contents and Pull requests write access to cloudfoundry/uaa-cli."
+            exit 1
+          fi
+          branch="bump-go-uaa-$TAG"
+          url=$(gh api --method GET "repos/$DOWNSTREAM_REPO/pulls" -f "base=$DOWNSTREAM_BASE" \
+            -f "head=${DOWNSTREAM_REPO%/*}:$branch" -f state=open --jq '.[0].html_url // empty')
+          if [[ -n "$url" ]]; then
+            echo "uaa-cli upgrade PR is already open at $url" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.existing.outputs.branch != ''
+        with:
+          repository: ${{ env.DOWNSTREAM_REPO }}
+          ref: ${{ env.DOWNSTREAM_BASE }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        if: steps.existing.outputs.branch != ''
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Update go.mod and go.sum
+        if: steps.existing.outputs.branch != ''
+        id: bump
+        run: |
+          current=$(go mod edit -json | jq -er --arg module "$MODULE" '.Require[] | select(.Path == $module) | .Version')
+          current_base=${current%%[-+]*}
+          newer=$(printf '%s\n' "$TAG" "$current_base" | sort -V | tail -n 1)
+          if [[ "$current" == "$TAG" || ( "$current_base" != "$TAG" && "$newer" == "$current_base" ) ]]; then
+            echo "uaa-cli already uses go-uaa $current." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          go get "$MODULE@$TAG"
+          updated=$(go mod edit -json | jq -er --arg module "$MODULE" '.Require[] | select(.Path == $module) | .Version')
+          if [[ "$updated" != "$TAG" ]]; then
+            echo "::error::go get resolved $MODULE to $updated instead of $TAG."
+            exit 1
+          fi
+          git add go.mod go.sum
+          git diff --cached --check
+          echo "needed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Push upgrade branch and open PR
+        if: steps.bump.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.UAA_CLI_PR_TOKEN }}
+          BRANCH: ${{ steps.existing.outputs.branch }}
+        run: |
+          title="Bump go-uaa to $TAG"
+          remote_branch=$(git ls-remote --heads origin "refs/heads/$BRANCH")
+          if [[ -n "$remote_branch" ]]; then
+            git fetch --depth 2 origin "refs/heads/$BRANCH"
+            ahead_by=$(gh api "repos/$DOWNSTREAM_REPO/compare/$DOWNSTREAM_BASE...$BRANCH" --jq '.ahead_by')
+            changed_files=$(git diff --name-only FETCH_HEAD^ FETCH_HEAD)
+            branch_mod=$(mktemp)
+            trap 'rm -f "$branch_mod"' EXIT
+            git show FETCH_HEAD:go.mod > "$branch_mod"
+            branch_version=$(go mod edit -json "$branch_mod" |
+              jq -er --arg module "$MODULE" '.Require[] | select(.Path == $module) | .Version')
+            if [[ "$ahead_by" != 1 || "$branch_version" != "$TAG" ||
+                  ( "$changed_files" != go.mod && "$changed_files" != $'go.mod\ngo.sum' ) ]]; then
+              echo "::error::The existing upgrade branch $BRANCH differs from the proposed dependency update."
+              exit 1
+            fi
+          else
+            git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "$title"
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+              push origin "HEAD:refs/heads/$BRANCH"
+          fi
+
+          release_url="https://github.com/cloudfoundry/go-uaa/releases/tag/$TAG"
+          url=$(gh api --method POST "repos/$DOWNSTREAM_REPO/pulls" \
+            -f "base=$DOWNSTREAM_BASE" -f "head=$BRANCH" -f "title=$title" \
+            -f "body=Update uaa-cli to [go-uaa $TAG]($release_url)." --jq '.html_url')
+          echo "Opened uaa-cli upgrade PR at $url" >> "$GITHUB_STEP_SUMMARY"
