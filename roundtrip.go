@@ -82,6 +82,8 @@ func (a *API) doAndRead(req *http.Request, needsAuthentication bool) ([]byte, er
 		return nil, requestError(req.URL.String())
 	}
 
+	defer resp.Body.Close()
+
 	bytes, err := ioutil.ReadAll(resp.Body)
 	if err != nil {
 		if a.verbose {
