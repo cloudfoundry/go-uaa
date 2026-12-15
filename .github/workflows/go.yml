@@ -39,6 +39,9 @@ jobs:
           go-version: ${{ matrix.version }}
           check-latest: true
 
+      - name: Check generated files
+        run: make check-generated
+
       - name: Build
         run: go build -v ./...
 

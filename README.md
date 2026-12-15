@@ -69,7 +69,9 @@ func main() {
 
 ### Contributing
 
-Pull requests welcome. Run `./generate.sh` and `make all` before submitting; generated files (`generated_*.go`) are produced by `./generate.sh` from the templates in `generator/`, so edit the templates rather than the generated code.
+Pull requests welcome. Run `make all` before submitting. It refreshes stale generated Go files before formatting, testing, and building. To refresh generated files on their own, run `make generate`.
+
+Edit the templates in `generator/` and commit any resulting changes to `generated_*.go`. Run `go generate .` for a full regeneration. Run `make check-generated` to compare a fresh set of generated files with your checkout in a temporary directory. CI runs the same check.
 
 ### License
 
