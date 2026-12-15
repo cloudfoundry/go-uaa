@@ -1,20 +1,45 @@
 
 .PHONY: all
-all: format test build  ## Runs: Format, Test, and Build
+all: format test build  ## Refresh generated files, format, test, and build
+
+GENERATED_MODELS := client group identityzone mfaprovider user
+GENERATED_FILES := $(foreach model,$(GENERATED_MODELS),generated_$(model).go generated_$(model)_test.go)
+GENERATOR_INPUTS := api.go go.mod go.sum clients.go groups.go identity_zones.go mfa_provider.go users.go \
+                   generator/generator.go generator/model.gotemplate generator/spec.gotemplate
+
+.PHONY: generate
+generate:  ## Regenerate missing or stale Go files
+	@for output in $(GENERATED_FILES); do \
+		if [ ! -f "$$output" ]; then exec go generate .; fi; \
+		for input in $(GENERATOR_INPUTS); do \
+			if [ "$$input" -nt "$$output" ]; then exec go generate .; fi; \
+		done; \
+	done
+
+.PHONY: check-generated
+check-generated:  ## Verify the checked-in generated Go files
+	@set -e; \
+	tmp_dir=$$(mktemp -d); \
+	trap 'rm -rf "$$tmp_dir"' EXIT; \
+	mkdir "$$tmp_dir/checked-in" "$$tmp_dir/regenerated"; \
+	cp generated_*.go "$$tmp_dir/checked-in"; \
+	go build -trimpath=false -o "$$tmp_dir/generate" ./generator/generator.go; \
+	(cd "$$tmp_dir/regenerated" && "$$tmp_dir/generate"); \
+	diff -ru "$$tmp_dir/checked-in" "$$tmp_dir/regenerated"
 
 .PHONY: format
-format:  ## Format Go Code
+format: generate  ## Format Go Code
 		go fmt ./...
 
 .PHONY: test
-test:  ## Run Ginkgo tests
+test: generate  ## Run Ginkgo tests
 		go run github.com/onsi/ginkgo/v2/ginkgo -v -r --randomize-suites --randomize-all -race
 
 .PHONY: ci
 ci: test  ## Run CI tests
 
 .PHONY: build
-build: ## Build
+build: generate  ## Build
 		go build ./...
 
 .PHONY: help
