@@ -39,11 +39,5 @@ jobs:
           go-version: ${{ matrix.version }}
           check-latest: true
 
-      - name: Check generated files
-        run: make check-generated
-
-      - name: Build
-        run: go build -v ./...
-
-      - name: Test
-        run: go run github.com/onsi/ginkgo/v2/ginkgo -v -r --randomize-suites --randomize-all -race
+      - name: Check generated files, build, and test
+        run: make ci
