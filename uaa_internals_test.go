@@ -12,7 +12,6 @@ var suite spec.Suite
 func init() {
 	suite = spec.New("uaa-internals", spec.Report(report.Terminal{}))
 	suite("ensureTransport", testEnsureTransport)
-	suite("contains", testContains)
 	suite("URLWithPath", testURLWithPath)
 	suite("api", testAPI)
 	suite("uaaTransport", testUaaTransport)

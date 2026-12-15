@@ -9,8 +9,8 @@ import (
 	"go/format"
 	"html/template"
 	"io"
-	"io/ioutil"
 	"log"
+	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -19,7 +19,7 @@ import (
 	uaa "github.com/cloudfoundry-community/go-uaa"
 )
 
-var typesToProcess = []interface{}{
+var typesToProcess = []any{
 	uaa.Client{},
 	uaa.Group{},
 	uaa.User{},
@@ -94,7 +94,7 @@ func writeFile(buf []byte, filename string) {
 		src = buf
 	}
 
-	if err = ioutil.WriteFile(filename, src, 0644); err != nil {
+	if err = os.WriteFile(filename, src, 0644); err != nil {
 		log.Fatalf("writing output [%s]: %v", filename, err)
 	}
 }
@@ -128,7 +128,7 @@ var specTmpl = template.Must(template.New("specTempl").Funcs(template.FuncMap{
 
 func load(name string) string {
 	_, file, _, _ := runtime.Caller(1)
-	b, err := ioutil.ReadFile(filepath.Join(filepath.Dir(file), name))
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(file), name))
 	if err != nil {
 		log.Fatal(err)
 	}

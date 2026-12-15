@@ -3,7 +3,7 @@ package uaa_test
 import (
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -451,7 +451,7 @@ func testUsers(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPatch))
 				Expect(req.URL.Path).To(Equal("/Users/fb5f32e1-5cb3-49e6-93df-6df9c8c8bd70"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(`{ "active": true }`))
 				w.WriteHeader(http.StatusOK)
 			})
@@ -468,7 +468,7 @@ func testUsers(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPatch))
 				Expect(req.URL.Path).To(Equal("/Users/fb5f32e1-5cb3-49e6-93df-6df9c8c8bd7"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(`{ "active": true }`))
 				w.WriteHeader(http.StatusInternalServerError)
 			})
@@ -494,7 +494,7 @@ func testUsers(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPatch))
 				Expect(req.URL.Path).To(Equal("/Users/fb5f32e1-5cb3-49e6-93df-6df9c8c8bd70"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(`{ "active": false }`))
 				w.WriteHeader(http.StatusOK)
 			})
@@ -511,7 +511,7 @@ func testUsers(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPatch))
 				Expect(req.URL.Path).To(Equal("/Users/fb5f32e1-5cb3-49e6-93df-6df9c8c8bd7"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(`{ "active": false }`))
 				w.WriteHeader(http.StatusInternalServerError)
 			})

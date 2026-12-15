@@ -3,7 +3,7 @@
 package uaa_test
 
 import (
-	"io/ioutil"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -102,7 +102,7 @@ func testGroup(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPost))
 				Expect(req.URL.Path).To(Equal(uaa.GroupsEndpoint))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(testGroupJSON))
 				w.WriteHeader(http.StatusCreated)
 				w.Write([]byte(groupResponse))
@@ -146,7 +146,7 @@ func testGroup(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPut))
 				Expect(req.URL.Path).To(Equal(uaa.GroupsEndpoint + "/00000000-0000-0000-0000-000000000001"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(testGroupJSON))
 				w.WriteHeader(http.StatusOK)
 				w.Write([]byte(groupResponse))

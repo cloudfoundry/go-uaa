@@ -2,7 +2,7 @@ package uaa_test
 
 import (
 	"encoding/json"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -474,7 +474,7 @@ func testClientExtra(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPut))
 				Expect(req.URL.Path).To(Equal(uaa.ClientsEndpoint + "/00000000-0000-0000-0000-000000000001/secret"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(`{"clientId": "00000000-0000-0000-0000-000000000001", "secret": "new_secret"}`))
 				w.WriteHeader(http.StatusOK)
 			})
@@ -490,7 +490,7 @@ func testClientExtra(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPut))
 				Expect(req.URL.Path).To(Equal(uaa.ClientsEndpoint + "/00000000-0000-0000-0000-000000000001/secret"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(`{"clientId": "00000000-0000-0000-0000-000000000001", "secret": "new_secret"}`))
 				w.WriteHeader(http.StatusUnauthorized)
 			})
@@ -532,7 +532,7 @@ func testClientExtra(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPut))
 				Expect(req.URL.Path).To(Equal(uaa.ClientsEndpoint + "/myclient/clientjwt"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(`{"client_id":"myclient","changeMode":"ADD","jwks_uri":"https://example.com/jwks"}`))
 				w.WriteHeader(http.StatusOK)
 			})
@@ -550,7 +550,7 @@ func testClientExtra(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPut))
 				Expect(req.URL.Path).To(Equal(uaa.ClientsEndpoint + "/myclient/clientjwt"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(`{"client_id":"myclient","changeMode":"ADD","jwks":{"keys":[{"kty":"RSA","kid":"key-1","n":"abc","e":"AQAB"}]}}`))
 				w.WriteHeader(http.StatusOK)
 			})
@@ -568,7 +568,7 @@ func testClientExtra(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPut))
 				Expect(req.URL.Path).To(Equal(uaa.ClientsEndpoint + "/myclient/clientjwt"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(`{"client_id":"myclient","changeMode":"ADD","iss":"https://idp.example.com","sub":"service-account","aud":"uaa"}`))
 				w.WriteHeader(http.StatusOK)
 			})
@@ -588,7 +588,7 @@ func testClientExtra(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPut))
 				Expect(req.URL.Path).To(Equal(uaa.ClientsEndpoint + "/myclient/clientjwt"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(`{"client_id":"myclient","changeMode":"DELETE","kid":"key-1"}`))
 				w.WriteHeader(http.StatusOK)
 			})
