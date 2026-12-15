@@ -2,7 +2,7 @@ package uaa_test
 
 import (
 	"encoding/json"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -59,7 +59,7 @@ func testCurl(t *testing.T, when spec.G, it spec.S) {
 	})
 
 	it("can POST body and multiple headers", func() {
-		reqBody := map[string]interface{}{
+		reqBody := map[string]any{
 			"externalID": "marcus-user",
 			"userName":   "marcus@stoicism.com",
 		}
@@ -70,7 +70,7 @@ func testCurl(t *testing.T, when spec.G, it spec.S) {
 			Expect(req.Method).To(Equal(http.MethodPost))
 			Expect(req.URL.Path).To(Equal("/Users"))
 			defer req.Body.Close()
-			body, _ := ioutil.ReadAll(req.Body)
+			body, _ := io.ReadAll(req.Body)
 			Expect(body).To(MatchJSON(reqBodyBytes))
 			w.WriteHeader(http.StatusOK)
 			_, err := w.Write([]byte(userResponse))

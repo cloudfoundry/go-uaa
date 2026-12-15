@@ -3,7 +3,7 @@
 package uaa_test
 
 import (
-	"io/ioutil"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -102,7 +102,7 @@ func testIdentityZone(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPost))
 				Expect(req.URL.Path).To(Equal(uaa.IdentityZonesEndpoint))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(testIdentityZoneJSON))
 				w.WriteHeader(http.StatusCreated)
 				w.Write([]byte(identityzoneResponse))
@@ -146,7 +146,7 @@ func testIdentityZone(t *testing.T, when spec.G, it spec.S) {
 				Expect(req.Method).To(Equal(http.MethodPut))
 				Expect(req.URL.Path).To(Equal(uaa.IdentityZonesEndpoint + "/00000000-0000-0000-0000-000000000001"))
 				defer req.Body.Close()
-				body, _ := ioutil.ReadAll(req.Body)
+				body, _ := io.ReadAll(req.Body)
 				Expect(body).To(MatchJSON(testIdentityZoneJSON))
 				w.WriteHeader(http.StatusOK)
 				w.Write([]byte(identityzoneResponse))

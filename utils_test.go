@@ -121,7 +121,7 @@ const PaginatedResponseTmpl = `{
 		"schemas" : [ "urn:scim:schemas:core:1.0"]
 	}`
 
-func MultiPaginatedResponse(startIndex, itemsPerPage, totalResults int, resources ...interface{}) string {
+func MultiPaginatedResponse(startIndex, itemsPerPage, totalResults int, resources ...any) string {
 	bytes, _ := json.Marshal(resources)
 
 	return fmt.Sprintf(`{
@@ -133,7 +133,7 @@ func MultiPaginatedResponse(startIndex, itemsPerPage, totalResults int, resource
 	}`, string(bytes), startIndex, itemsPerPage, totalResults)
 }
 
-func PaginatedResponse(resources ...interface{}) string {
+func PaginatedResponse(resources ...any) string {
 	bytes, _ := json.Marshal(resources)
 
 	return fmt.Sprintf(`{
