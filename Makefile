@@ -11,7 +11,7 @@ test:  ## Run Ginkgo tests
 		go run github.com/onsi/ginkgo/v2/ginkgo -v -r --randomize-suites --randomize-all -race
 
 .PHONY: ci
-ci: test
+ci: test  ## Run CI tests
 
 .PHONY: build
 build: ## Build
