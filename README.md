@@ -69,7 +69,7 @@ func main() {
 
 ### Contributing
 
-Pull requests welcome. Run `make all` before submitting; generated files (`generated_*.go`) are produced by `./generate.sh` from the templates in `generator/`, so edit the templates rather than the generated code.
+Pull requests welcome. Run `./generate.sh` and `make all` before submitting; generated files (`generated_*.go`) are produced by `./generate.sh` from the templates in `generator/`, so edit the templates rather than the generated code.
 
 ### License
 
