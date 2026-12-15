@@ -2,6 +2,9 @@
 .PHONY: all
 all: format test build  ## Refresh generated files, format, test, and build
 
+GO_BUILD = go build $(GO_BUILD_FLAGS) ./...
+GO_TEST := go run github.com/onsi/ginkgo/v2/ginkgo -v -r --randomize-suites --randomize-all -race
+
 GENERATED_MODELS := client group identityzone mfaprovider user
 GENERATED_FILES := $(foreach model,$(GENERATED_MODELS),generated_$(model).go generated_$(model)_test.go)
 GENERATOR_INPUTS := api.go go.mod go.sum clients.go groups.go identity_zones.go mfa_provider.go users.go \
@@ -33,14 +36,17 @@ format: generate  ## Format Go Code
 
 .PHONY: test
 test: generate  ## Run Ginkgo tests
-		go run github.com/onsi/ginkgo/v2/ginkgo -v -r --randomize-suites --randomize-all -race
+		$(GO_TEST)
 
 .PHONY: ci
-ci: test  ## Run CI tests
+ci: GO_BUILD_FLAGS := -v
+ci: check-generated  ## Check generated files, build, and test
+	$(GO_BUILD)
+	$(GO_TEST)
 
 .PHONY: build
 build: generate  ## Build
-		go build ./...
+		$(GO_BUILD)
 
 .PHONY: help
 help:  ## Display this help
