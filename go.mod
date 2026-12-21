@@ -4,7 +4,7 @@ go 1.26.7
 
 require (
 	github.com/onsi/ginkgo/v2 v2.37.0
-	github.com/onsi/gomega v1.45.0
+	github.com/onsi/gomega v1.46.0
 	github.com/pkg/errors v0.9.1
 	github.com/sclevine/spec v1.4.0
 	golang.org/x/oauth2 v0.38.0
